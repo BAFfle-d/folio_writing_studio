@@ -1,6 +1,9 @@
 node_modules/
 build/
+public/icon.png
 dist/
+dist-server/
+release/
 coverage/
 .DS_Store
 *.log
