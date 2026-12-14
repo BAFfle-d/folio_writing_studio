@@ -3,6 +3,10 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 
 const STARTUP_TIMEOUT_MS = 20000;
+// Manuscripts are saved in the window's localStorage, which is tied to the
+// exact address (including port). A fixed port keeps the same address on
+// every launch so saved books are still there next time. Do not use port 0.
+const DESKTOP_PORT = '47821';
 let serverProcess = null;
 let serverUrl = null;
 let mainWindow = null;
@@ -44,7 +48,7 @@ async function startLocalServer() {
       ELECTRON_RUN_AS_NODE: '1',
       NODE_ENV: 'production',
       HOST: '127.0.0.1',
-      PORT: '0',
+      PORT: DESKTOP_PORT,
       FOLIO_DIST_PATH: paths.dist,
       FOLIO_DICTIONARY_PATH: paths.dictionary,
     },
