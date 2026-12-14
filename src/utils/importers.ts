@@ -1,5 +1,6 @@
 import mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type {
   ImportImagePolicy,
   ImportParseResult,
@@ -107,7 +108,6 @@ export function normalizeParagraphSpacing(
 
     if (lines.length === 0) continue;
 
-    // Preserve markdown tables, lists, blockquotes, and explicit markers verbatim
     const firstTrim = lines[0].trim();
     const isStructured =
       firstTrim.startsWith('|') ||
@@ -126,7 +126,6 @@ export function normalizeParagraphSpacing(
       });
       cleanedBlocks.push(normalizedLines.join('\n'));
     } else if (normalizeLineWraps && lines.length > 1) {
-      // Join awkward wrapped lines unless a line looks like a short lyric/cue
       const avgLen = lines.reduce((s, l) => s + l.trim().length, 0) / lines.length;
       if (avgLen > 38) {
         cleanedBlocks.push(
@@ -283,7 +282,6 @@ export function extractFromHtmlString(
     (h1Match && stripTagsKeepInlineFormat(h1Match[1])) ||
     cleanFilenameToTitle(filenameOrTitle);
 
-  // Strip scripts, styles, head, comments
   let body = html
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<head[^>]*>[\s\S]*?<\/head>/gi, '')
@@ -296,7 +294,6 @@ export function extractFromHtmlString(
   let totalImages = 0;
   let totalTables = 0;
 
-  // 1. Simplify images before general tag stripping
   body = body.replace(/<img\b([^>]*)>/gi, (_m, attrs: string) => {
     totalImages += 1;
     if (options.imagePolicy === 'strip') return '';
@@ -313,7 +310,6 @@ export function extractFromHtmlString(
     return `\n\n[Figure: ${label || `Image ${totalImages}`}]\n\n`;
   });
 
-  // 2. Convert HTML tables to Markdown pipe tables
   body = body.replace(/<table[^>]*>[\s\S]*?<\/table>/gi, (tableHtml) => {
     const mdTable = htmlTableToMarkdown(tableHtml);
     if (!mdTable) return '';
@@ -321,7 +317,6 @@ export function extractFromHtmlString(
     return `\n\n${mdTable}\n\n`;
   });
 
-  // 3. Convert headings, blockquotes, lists, hrs, and paragraphs cleanly
   body = body
     .replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, (_m, inner) => `\n\n# ${stripTagsKeepInlineFormat(inner)}\n\n`)
     .replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, (_m, inner) => `\n\n## ${stripTagsKeepInlineFormat(inner)}\n\n`)
@@ -331,7 +326,6 @@ export function extractFromHtmlString(
     .replace(/<hr\s*\/?>/gi, `\n\n${options.sectionBreakMarker}\n\n`)
     .replace(/<\/(p|div|section|article|ul|ol|header|footer)>/gi, '\n\n');
 
-  // Preserve bold/italic/underline tags cleanly while stripping remaining tags
   const markdownish = body
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, '**$2**')
@@ -377,18 +371,20 @@ export function extractFromCsvOrTsv(
       } else {
         cell += ch;
       }
-    } else if (ch === '"') {
-      inQuotes = true;
-    } else if (ch === delimiter) {
-      row.push(cell);
-      cell = '';
-    } else if (ch === '\n') {
-      row.push(cell);
-      if (row.some((c) => c.trim().length > 0)) rows.push(row);
-      row = [];
-      cell = '';
     } else {
-      cell += ch;
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === delimiter) {
+        row.push(cell);
+        cell = '';
+      } else if (ch === '\n') {
+        row.push(cell);
+        if (row.some((c) => c.trim().length > 0)) rows.push(row);
+        row = [];
+        cell = '';
+      } else {
+        cell += ch;
+      }
     }
   }
   if (cell.length > 0 || row.length > 0) {
@@ -507,10 +503,7 @@ export async function extractFromPdfBuffer(
 ): Promise<ImportParseResult> {
   const pdfjsLib = await import('pdfjs-dist');
   if (typeof window !== 'undefined' && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-      'pdfjs-dist/build/pdf.worker.min.mjs',
-      import.meta.url
-    ).toString();
+    pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
   }
 
   const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
@@ -608,7 +601,6 @@ export async function importDocumentFile(
     return extractFromHtmlString(text, file.name, options);
   }
   if (lower.endsWith('.doc')) {
-    // Word HTML-based .doc exports contain <html tags; fall back to plain text if binary
     if (/<html|<body|<p\b|<table\b/i.test(text)) {
       return {
         ...extractFromHtmlString(text, file.name, options),
