@@ -1,0 +1,219 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerId(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || ((data[key] is int || data[key] is float) && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'preferredTrimId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'preferredTrimId', 'customDictionaryWords', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.preferredTrimId is string
+        && data.preferredTrimId.size() >= 1
+        && data.preferredTrimId.size() <= 64
+        && isValidOptionalString(data, 'customDictionaryWords', 32000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBook(data, bookId) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'author', 'mode', 'trimId', 'themeId', 'wordCount', 'sectionCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'subtitle', 'author', 'mode', 'trimId', 'themeId', 'coverImage', 'synopsis', 'partLabelFront', 'partLabelBody', 'partLabelBack', 'wordCount', 'sectionCount', 'createdAt', 'updatedAt'])
+        && data.id is string
+        && data.id == bookId
+        && isValidId(data.id)
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && isValidOptionalString(data, 'subtitle', 200)
+        && data.author is string
+        && data.author.size() >= 1
+        && data.author.size() <= 120
+        && data.mode in ['prose', 'play', 'lyrics']
+        && data.trimId is string
+        && data.trimId.size() >= 1
+        && data.trimId.size() <= 64
+        && data.themeId is string
+        && data.themeId.size() >= 1
+        && data.themeId.size() <= 64
+        && isValidOptionalString(data, 'coverImage', 500)
+        && isValidOptionalString(data, 'synopsis', 2000)
+        && isValidOptionalString(data, 'partLabelFront', 80)
+        && isValidOptionalString(data, 'partLabelBody', 80)
+        && isValidOptionalString(data, 'partLabelBack', 80)
+        && (data.wordCount is int || data.wordCount is float)
+        && data.wordCount >= 0
+        && data.wordCount <= 5000000
+        && (data.sectionCount is int || data.sectionCount is float)
+        && data.sectionCount >= 0
+        && data.sectionCount <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookSection(data, bookId, sectionId) {
+      return data.keys().hasAll(['id', 'bookId', 'ownerId', 'part', 'order', 'title', 'content', 'wordCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'bookId', 'ownerId', 'part', 'order', 'title', 'subtitle', 'notes', 'content', 'tempo', 'keySignature', 'targetWords', 'wordCount', 'createdAt', 'updatedAt'])
+        && data.id is string
+        && data.id == sectionId
+        && isValidId(data.id)
+        && data.bookId is string
+        && data.bookId == bookId
+        && isValidId(data.bookId)
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.part in ['front', 'body', 'back']
+        && (data.order is int || data.order is float)
+        && data.order >= 0
+        && data.order <= 5000
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && isValidOptionalString(data, 'subtitle', 200)
+        && isValidOptionalString(data, 'notes', 4000)
+        && data.content is string
+        && data.content.size() <= 250000
+        && isValidOptionalString(data, 'tempo', 40)
+        && isValidOptionalString(data, 'keySignature', 40)
+        && isValidOptionalNumber(data, 'targetWords', 0, 1000000)
+        && (data.wordCount is int || data.wordCount is float)
+        && data.wordCount >= 0
+        && data.wordCount <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isParentBookOwner(bookId) {
+      return exists(/databases/$(database)/documents/books/$(bookId))
+        && get(/databases/$(database)/documents/books/$(bookId)).data.ownerId == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwnerId(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwnerId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwnerId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredTrimId', 'customDictionaryWords', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwnerId(userId);
+    }
+
+    match /books/{bookId} {
+      allow get: if isValidId(bookId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(bookId)
+        && isValidBook(incoming(), bookId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(bookId)
+        && existing().ownerId == request.auth.uid
+        && isValidBook(incoming(), bookId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'author', 'mode', 'trimId', 'themeId', 'coverImage', 'synopsis', 'partLabelFront', 'partLabelBody', 'partLabelBack', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['wordCount', 'sectionCount', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'author', 'mode', 'trimId', 'themeId', 'coverImage', 'synopsis', 'partLabelFront', 'partLabelBody', 'partLabelBack', 'wordCount', 'sectionCount', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(bookId) && existing().ownerId == request.auth.uid;
+
+      match /sections/{sectionId} {
+        allow get: if isValidId(bookId)
+          && isValidId(sectionId)
+          && isSignedIn()
+          && existing().ownerId == request.auth.uid
+          && isParentBookOwner(bookId);
+        allow list: if isValidId(bookId)
+          && isSignedIn()
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(bookId)
+          && isValidId(sectionId)
+          && isValidBookSection(incoming(), bookId, sectionId)
+          && isParentBookOwner(bookId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(bookId)
+          && isValidId(sectionId)
+          && existing().ownerId == request.auth.uid
+          && isParentBookOwner(bookId)
+          && isValidBookSection(incoming(), bookId, sectionId)
+          && incoming().id == existing().id
+          && incoming().bookId == existing().bookId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'notes', 'content', 'wordCount', 'tempo', 'keySignature', 'targetWords', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['part', 'order', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'notes', 'content', 'part', 'order', 'tempo', 'keySignature', 'targetWords', 'wordCount', 'updatedAt'])
+          );
+        allow delete: if isVerifiedUser()
+          && isValidId(bookId)
+          && isValidId(sectionId)
+          && existing().ownerId == request.auth.uid
+          && isParentBookOwner(bookId);
+      }
+    }
+  }
+}

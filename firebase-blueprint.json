@@ -1,0 +1,243 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Writer workspace preferences and display identity.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "preferredTrimId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "customDictionaryWords": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "preferredTrimId", "createdAt", "updatedAt"]
+    },
+    "Book": {
+      "title": "Book",
+      "description": "A manuscript project (novel, stage play, or lyric songbook).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["prose", "play", "lyrics"]
+        },
+        "trimId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "themeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "coverImage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "synopsis": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "partLabelFront": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "partLabelBody": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "partLabelBack": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "wordCount": {
+          "type": "number"
+        },
+        "sectionCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "author",
+        "mode",
+        "trimId",
+        "themeId",
+        "wordCount",
+        "sectionCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BookSection": {
+      "title": "BookSection",
+      "description": "A chapter, front/back matter section, act/scene, or song inside a Book.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "part": {
+          "type": "string",
+          "enum": ["front", "body", "back"]
+        },
+        "order": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 4000
+        },
+        "content": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 250000
+        },
+        "tempo": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "keySignature": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "targetWords": {
+          "type": "number"
+        },
+        "wordCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "bookId",
+        "ownerId",
+        "part",
+        "order",
+        "title",
+        "content",
+        "wordCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user workspace profile owned strictly by userId."
+    },
+    "/books/{bookId}": {
+      "schema": { "$ref": "#/entities/Book" },
+      "description": "Manuscript project owned by ownerId."
+    },
+    "/books/{bookId}/sections/{sectionId}": {
+      "schema": { "$ref": "#/entities/BookSection" },
+      "description": "Ordered chapters, acts/scenes, or songs belonging to a Book."
+    }
+  }
+}

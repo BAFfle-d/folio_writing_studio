@@ -1,0 +1,8 @@
+{
+  "name": "Folio Studio",
+  "description": "A literary writing, playwriting, and lyric studio with KDP and multi-publisher trim formatting, granular chapter range printing and EPUB/DOC export, grammar and spelling proofreading, and read-aloud narration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
